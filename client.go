@@ -65,7 +65,8 @@ func (c *Client) GoString() string {
 // Send returns a [*RejectedError] when Pushover answers with a 4xx or 5xx
 // status, also when the application's HTTP client is set to fail on one, and
 // a [*CommunicationError] when no answer arrives. In tests, a request that
-// the HTTP fake doesn't answer fails with httpclient.ErrNotFaked.
+// matches no pattern of an HTTP fake with PreventStrayRequests fails with
+// [httpclient.ErrNotFaked].
 //
 // Send panics if ctx does not carry an application scope, such as
 // [context.Background].

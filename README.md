@@ -11,7 +11,7 @@ A direct port of [`laravel-notification-channels/pushover`](https://github.com/l
 [![Go 1.27](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)](#compatibility)
 <br>
 [![PHP parity](https://img.shields.io/badge/PHP%20parity-32%20abilities%20%C2%B7%2021%20fixtures-777BB4?logo=php&logoColor=white)](parity.toml)
-[![Package port directory](https://img.shields.io/badge/package--port-ported-2ea44f)](https://package-port.laravel.cloud)
+[![Package port directory](https://img.shields.io/badge/package--port-ported-2ea44f)](https://package-port.laravel.cloud/?q=pushover)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/francofgp/laravel-pushover-go/badge)](https://scorecard.dev/viewer/?uri=github.com/francofgp/laravel-pushover-go)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE.md)
 
@@ -45,6 +45,7 @@ func (n InvoicePaid) Messages(user *models.User) (notification.Messages, error) 
   callbacks, time to live, devices, group keys, per-user application tokens and image attachments.
 - **Safe on the queue.** Queued notifications retry server errors and give up on refusals, wrong keys and a
   missing token; an emergency message without its retry and expiry times fails before anything is sent or queued.
+  As in PHP, a failed connection is reported with an event instead of being retried.
 - **Tested on real devices.** Sent to Android from the PHP package and from this package, side by side.
 
 ## Contents
@@ -112,10 +113,27 @@ func (n InvoicePaid) Messages(user *models.User) (notification.Messages, error) 
 }
 ```
 
-**2. Tell Laravel where the notifiable receives it.** Usually a `User` with a `pushover_key` column:
+**2. Tell Laravel where the notifiable receives it.** Usually a `User` with a `pushover_key` column. Add it with
+`laravel make:migration add_pushover_key_to_users_table`:
 
 ```go
-func (u *User) PushoverRoute() pushover.Receiver {
+func addPushoverKeyToUsersTable(ctx context.Context) error {
+	return schema.Alter(ctx, "users", func(table *schema.Blueprint) {
+		table.String("pushover_key").Default("")
+	})
+}
+```
+
+Then add the field and the route to the model:
+
+```go
+// models/user.go
+type User struct {
+	// ...
+	PushoverKey string `json:"-"`
+}
+
+func (u User) PushoverRoute() pushover.Receiver {
 	return pushover.Key(u.PushoverKey)
 }
 ```
@@ -126,10 +144,14 @@ A key given to `Key` must be 30 characters long, as Pushover's keys are. An empt
 **3. Send or queue it:**
 
 ```go
-err := notification.Queue(r, notifications.InvoicePaid{}, user)
+err := notification.Queue(r, notifications.InvoicePaid{}, models.CurrentUser(r)) // or &user
 ```
 
-To notify someone who isn't a model, pass `notification.Routes{"pushover": pushover.Key(key)}`.
+The recipient's type is the one `Messages` takes, here `*models.User`. `Queue` sends from a queue worker, so run
+`laravel queue:work`, or call `notification.Send` to send right away.
+
+To notify someone who isn't a model, give a notification a `Messages(notification.Routes)` method and send it to
+`notification.Routes{"pushover": pushover.Key(key)}`.
 
 ### Receivers
 
@@ -164,14 +186,15 @@ Each method returns a changed copy. `ToDevices` puts its devices before the ones
 | `Callback` | A public URL Pushover calls when the user acknowledges an emergency message. |
 | `TTL` | The [time to live](https://pushover.net/api#ttl). Pushover ignores it for emergency messages. |
 
-A field left empty isn't sent, as PHP sends `null`. `Retry`, `Expire` and `TTL` are `time.Duration` values, sent
-in whole seconds.
+A field left empty is sent empty, as PHP sends `null`, and Pushover ignores it; an empty `Image` isn't sent.
+`Retry`, `Expire` and `TTL` are `time.Duration` values, sent in whole seconds. A queued message is stored as JSON,
+which can't hold invalid UTF-8: queueing such a message fails, while sending it right away doesn't.
 
 ### Priorities
 
 ```go
-pushover.Message{Content: "Disk almost full", Priority: pushover.PriorityHigh}
-pushover.Message{Content: "Server down", Priority: pushover.PriorityEmergency, Retry: time.Minute, Expire: time.Hour}
+high := pushover.Message{Content: "Disk almost full", Priority: pushover.PriorityHigh}
+emergency := pushover.Message{Content: "Server down", Priority: pushover.PriorityEmergency, Retry: time.Minute, Expire: time.Hour}
 ```
 
 `PriorityLowest`, `PriorityLow`, `PriorityNormal`, `PriorityHigh` and `PriorityEmergency` are Pushover's -2 to 2.
@@ -192,25 +215,33 @@ you don't trust, or a user could attach your server's files or internal URLs to 
 | What happens | Result |
 | --- | --- |
 | Pushover answers 4xx or 5xx | The send fails with a `*pushover.RejectedError`, listing Pushover's `Errors`. A queued notification gives up on a 4xx (other than 408, 409 and 429) and retries a 5xx. |
-| Pushover can't be reached | The channel dispatches `pushover.NotificationFailed` instead of failing, as PHP dispatches `NotificationFailed`. |
+| Pushover can't be reached | The channel dispatches `pushover.NotificationFailed` instead of failing, as PHP dispatches `NotificationFailed`. A queued notification isn't retried: a listener can queue it again. |
 | No `PUSHOVER_TOKEN` and no receiver token | The send fails with `pushover.ErrMissingToken` before calling Pushover, and isn't retried. |
 | A key given to `Key` that isn't 30 characters long | The send fails with `pushover.ErrWrongKeyLength` before calling Pushover, and isn't retried. |
 
+Listen for it in `listeners/listeners.go`:
+
 ```go
-laravel.Listen(func(ctx context.Context, e pushover.NotificationFailed) error {
-	slog.WarnContext(ctx, "Pushover message failed", "receiver", e.Receiver, "error", e.Err)
-	return nil
-})
+var All = []laravel.Listener{
+	laravel.Listen(func(ctx context.Context, e pushover.NotificationFailed) error {
+		slog.WarnContext(ctx, "Pushover message failed", "receiver", e.Receiver, "error", e.Err)
+		return nil
+	}),
+}
 ```
 
 <details>
 <summary>More about failures</summary>
 
 - As in PHP, if a failure listener returns an error, the send fails with it, and a queued notification is retried.
-- `Receiver` prints its token as `[redacted]`, so the receiver can go to your logs.
-- Laravel for Go wraps the error with the notification and the channel, as in
-  `notification: notifications.InvoicePaid on pushover: Pushover responded with an error (400): …`. Use `errors.Is` and
-  `errors.As` to tell them apart.
+- `Receiver` and the event redact the receiver's token in `%v`, `%#v` and as slog values, so log `e.Receiver` or
+  the event. Don't log a `Receiver` as JSON: that's what queued notifications store, token included.
+- When you send it, Laravel for Go wraps the error with the notification and the channel, as in
+  `notification: notifications.InvoicePaid on pushover: Pushover responded with an error (400): …`; an invalid message
+  reads `…: the pushover message: …`, and a queue worker logs the error itself. Use `errors.Is` and `errors.As` to
+  tell them apart.
+- Inside a database transaction, the listener runs once the transaction commits, so its error doesn't fail the
+  send, and a rollback drops the event.
 
 </details>
 
@@ -219,12 +250,12 @@ laravel.Listen(func(ctx context.Context, e pushover.NotificationFailed) error {
 `notificationtest` records the message instead of sending it:
 
 ```go
-notifications := notificationtest.New(client)
+sent := notificationtest.New(client)
 
 // ...
 
-notifications.AssertSentTo(user, func(sent notificationtest.Sent[notifications.InvoicePaid]) bool {
-	message, ok := sent.Message[pushover.Message]()
+sent.AssertSentTo(user, func(paid notificationtest.Sent[notifications.InvoicePaid]) bool {
+	message, ok := paid.Message[pushover.Message]()
 	return ok && message.Title == "Invoice paid"
 })
 ```
@@ -251,11 +282,14 @@ _, err := pushover.NewClient(token).Send(ctx,
 | `via()` returns `[PushoverChannel::class]` and `toPushover()` builds the message | `Messages` puts a `pushover.Message` in `Channels` |
 | `routeNotificationForPushover()` returns a key or a `PushoverReceiver` | `PushoverRoute()` returns `pushover.Key(key)` or a `pushover.Receiver` |
 | `PushoverMessage::create('…')->title('…')->lowPriority()` | `pushover.Message{Content: "…", Title: "…", Priority: pushover.PriorityLow}` |
-| `->html()`, `->monospace()` | `Format: pushover.FormatHTML`, `Format: pushover.FormatMonospace` |
-| `->priority(PushoverMessage::EMERGENCY_PRIORITY, 60, 600)` | `Priority: pushover.PriorityEmergency, Retry: time.Minute, Expire: 10 * time.Minute` |
+| `new PushoverMessage('…')`, `->content('…')` | `Content: "…"` |
+| `->plain()`, `->html()`, `->monospace()` | `Format: pushover.FormatPlain` (the zero value), `pushover.FormatHTML`, `pushover.FormatMonospace` |
+| `->lowestPriority()`, `->lowPriority()`, `->normalPriority()`, `->highPriority()` | `Priority: pushover.PriorityLowest`, `PriorityLow`, `PriorityNormal`, `PriorityHigh` |
+| `->emergencyPriority(60, 600)`, `->priority(PushoverMessage::EMERGENCY_PRIORITY, 60, 600)` | `Priority: pushover.PriorityEmergency, Retry: time.Minute, Expire: 10 * time.Minute` |
 | `->time(123456789)`, `->time($carbon)` | `Time: time.Unix(123456789, 0)`, `Time: t` |
-| `->url('…', '…')`, `->sound('…')`, `->image('…')`, `->callback('…')`, `->ttl(3600)` | `URL: "…", URLTitle: "…"`, `Sound: "…"`, `Image: "…"`, `Callback: "…"`, `TTL: time.Hour` |
+| `->url('…')`, `->url('…', '…')`, `->sound('…')`, `->image('…')`, `->callback('…')`, `->ttl(3600)` | `URL: "…"`, `URL: "…", URLTitle: "…"`, `Sound: "…"`, `Image: "…"`, `Callback: "…"`, `TTL: time.Hour` |
 | `PushoverReceiver::withUserKey('…')->toDevice(['…'])->withApplicationToken('…')` | `pushover.UserKey("…").ToDevices("…").Token("…")` |
+| `PushoverReceiver::withGroupKey('…')->toDevice('…')` | `pushover.GroupKey("…").ToDevice("…")` |
 | `Pushover` (the API client) | `pushover.Client` |
 | `CouldNotSendNotification` | `*pushover.RejectedError` (Pushover's error answer) or `pushover.ErrWrongKeyLength` |
 | `ServiceCommunicationError` | `*pushover.CommunicationError` |
@@ -281,7 +315,8 @@ _, err := pushover.NewClient(token).Send(ctx,
   shortcuts (`lowPriority()`, `html()`…) are their values.
 - **Emergency check.** PHP throws `EmergencyNotificationRequiresRetryAndExpire` from `priority()`;
   `Message.Validate` returns `ErrEmergencyRequiresRetryAndExpire`, with the same message, and Laravel calls it before
-  it sends or queues anything.
+  it sends or queues anything. So it comes before the key check: a message that has both problems fails with the
+  emergency error, where PHP reports the key.
 - **Durations.** `Retry`, `Expire` and `TTL` are `time.Duration` values, sent in whole seconds, and one under a
   second isn't sent. So PHP's `ttl(0)` and an emergency priority with a retry or expiry of `0`, which PHP sends as
   `0`, have no counterpart: the emergency fails `Validate`.

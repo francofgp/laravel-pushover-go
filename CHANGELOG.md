@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.1.1
+
+- `Receiver` redacts its token with `%#v` too, and `NotificationFailed` logs as a slog value with the receiver's
+  token redacted.
+- `*RejectedError` describes itself to tracing by its status (`TraceSummary`), as the framework's SMS and mail
+  errors do.
+- Docs: a README that works when followed in a new application (the `pushover_key` migration and field, a value
+  receiver, the recipient's type, the queue worker, on-demand notifications, where a listener goes, a testing example
+  that compiles), what happens to a queued notification after a failed connection, that empty fields are sent
+  empty, a complete "Moving from PHP" table, the order of the emergency and key checks, invalid UTF-8 and queued
+  messages, and doc links that render on pkg.go.dev.
+- A nightly job replays 500 random cases through the PHP package and the port (`compat/fuzz.py`).
+
 ## v0.1.0
 
 First release: a port of `laravel-notification-channels/pushover` 6.0.0 to Laravel for Go 0.3.

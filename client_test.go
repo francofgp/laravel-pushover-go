@@ -443,3 +443,17 @@ func TestAnImageOfZeroIsSkippedLikeInPHP(t *testing.T) {
 
 	assertNoFile(t, sendImage(t, client, posts, "0"))
 }
+
+func TestARejectionIsTracedByItsStatus(t *testing.T) {
+	client, _ := newApp(t)
+	httpclienttest.New(client).Respond("api.pushover.net/*", httpclienttest.JSON(map[string]any{"errors": []string{"invalid"}}).WithStatus(400))
+
+	_, err := pushover.NewClient("token").Send(client.Context())
+	rejected, ok := errors.AsType[*pushover.RejectedError](err)
+	if !ok {
+		t.Fatalf("Send returned %v", err)
+	}
+	if errorType, description := rejected.TraceSummary(); errorType != "400" || description != "Pushover rejected the message with HTTP 400" {
+		t.Errorf("TraceSummary() = %q, %q", errorType, description)
+	}
+}

@@ -2,6 +2,7 @@ package pushover
 
 import (
 	"encoding/json/v2"
+	"fmt"
 	"log/slog"
 	"strings"
 )
@@ -126,6 +127,11 @@ func (r Receiver) String() string {
 	}
 
 	return s
+}
+
+// GoString describes r for %#v, with its token redacted.
+func (r Receiver) GoString() string {
+	return fmt.Sprintf("pushover.Receiver(%q)", r.String())
 }
 
 // LogValue logs r as [Receiver.String] does, with its token redacted, also

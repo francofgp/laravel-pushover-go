@@ -3,6 +3,7 @@ package pushover
 import (
 	"context"
 	"errors"
+	"log/slog"
 
 	"go.laravel.com/event"
 	"go.laravel.com/notification"
@@ -22,8 +23,9 @@ type Notifiable interface {
 // instead of failing, as PHP dispatches NotificationFailed.
 //
 // Channel reads its settings from the installed [Package]: install
-// pushover.New() rather than adding Channel to Options.NotificationChannels,
-// since sending through Channel without the Package panics.
+// pushover.New() rather than adding Channel to [go.laravel.com.Options]
+// NotificationChannels, since sending through Channel without the Package
+// panics.
 var Channel = notification.NewChannel("pushover", Notifiable.PushoverRoute, send)
 
 // NotificationFailed reports a message that couldn't be sent because the
@@ -36,15 +38,32 @@ var Channel = notification.NewChannel("pushover", Notifiable.PushoverRoute, send
 //		return nil
 //	})
 //
-// A listener that returns an error fails the send, and a queued notification
-// is then retried.
+// Register the listener in the application's listeners, such as
+// listeners.All in bootstrap/app.go. A listener that returns an error fails
+// the send, and a queued notification is then retried; otherwise a queued
+// notification isn't retried after a failed connection, as in PHP. Inside a
+// database transaction, the listener runs once the transaction commits.
+//
+// Log the event itself or its Receiver: both redact the receiver's token as
+// slog values. The Receiver's JSON, which queued notifications store, holds
+// the token.
 type NotificationFailed struct {
 	// Receiver is who the message was for.
 	Receiver Receiver
 	// Message is the message that wasn't sent.
 	Message Message
-	// Err is a [*CommunicationError], with the message PHP gives the event.
+	// Err is a *CommunicationError, with the message PHP gives the event.
 	Err error
+}
+
+// LogValue logs the event with the receiver's token redacted.
+func (e NotificationFailed) LogValue() slog.Value {
+	attrs := []slog.Attr{slog.Any("receiver", e.Receiver), slog.Any("message", e.Message)}
+	if e.Err != nil {
+		attrs = append(attrs, slog.String("error", e.Err.Error()))
+	}
+
+	return slog.GroupValue(attrs...)
 }
 
 // send sends message to receiver as PHP's PushoverChannel::send does.

@@ -1,8 +1,12 @@
 package pushover_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -229,4 +233,39 @@ func TestARequestTheFakeDoesntAnswerFailsTheNotification(t *testing.T) {
 		t.Error("Send returned nil for a request the fake didn't answer")
 	}
 	events.AssertNotDispatched[pushover.NotificationFailed]()
+}
+
+func TestTheFailureEventHidesTheReceiverTokenInLogs(t *testing.T) {
+	e := pushover.NotificationFailed{
+		Receiver: pushover.UserKey(key).Token("secret-receiver-token"),
+		Message:  pushover.Message{Content: "text"},
+		Err:      &pushover.CommunicationError{Err: errors.New("no route to host")},
+	}
+	for _, handler := range []func(w io.Writer) slog.Handler{
+		func(w io.Writer) slog.Handler { return slog.NewJSONHandler(w, nil) },
+		func(w io.Writer) slog.Handler { return slog.NewTextHandler(w, nil) },
+	} {
+		var logged bytes.Buffer
+		slog.New(handler(&logged)).Info("failed", "event", e)
+		got := logged.String()
+		if strings.Contains(got, "secret") || !strings.Contains(got, "[redacted]") || !strings.Contains(got, "no route to host") || !strings.Contains(got, "text") {
+			t.Errorf("slog logs %s", got)
+		}
+	}
+	if got := fmt.Sprintf("%#v", e.Receiver); strings.Contains(got, "secret") {
+		t.Errorf("%%#v prints the token: %s", got)
+	}
+}
+
+// Laravel validates the message before the channel checks the key, while PHP
+// checks the key before it builds the message.
+func TestAnInvalidEmergencyFailsBeforeTheKeyCheck(t *testing.T) {
+	client, _ := newApp(t)
+	http := httpclienttest.New(client)
+
+	err := notification.Send(client.Context(), alert{pushover.Message{Content: "text", Priority: pushover.PriorityEmergency}}, user{pushover.Key("too-short")})
+	if !errors.Is(err, pushover.ErrEmergencyRequiresRetryAndExpire) || errors.Is(err, pushover.ErrWrongKeyLength) {
+		t.Errorf("Send returned %v, want ErrEmergencyRequiresRetryAndExpire", err)
+	}
+	http.AssertNothingSent()
 }

@@ -4,13 +4,14 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/httpclient"
 )
 
 var (
-	// ErrWrongKeyLength reports that a key given to [Key] isn't 30 bytes long,
+	// ErrWrongKeyLength reports that a key given to Key isn't 30 bytes long,
 	// as PHP's CouldNotSendNotification::pushoverKeyHasWrongLength does for a
 	// route given as a string. A queued notification isn't retried.
 	ErrWrongKeyLength error = permanentError("Pushover key has wrong length. It needs to be 30 characters long.")
@@ -77,6 +78,12 @@ func (e *RejectedError) Error() string {
 	}
 
 	return message
+}
+
+// TraceSummary describes the rejection to tracing by its status, as the
+// framework's SMS and mail errors do.
+func (e *RejectedError) TraceSummary() (string, string) {
+	return strconv.Itoa(e.Status), fmt.Sprintf("Pushover rejected the message with HTTP %d", e.Status)
 }
 
 // Permanent reports whether sending again can't succeed: for a 4xx status

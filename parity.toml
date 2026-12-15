@@ -147,8 +147,8 @@ tests = ["message_test.go::TestItCanSetAPriority", "message_test.go::TestItCanSe
 id = "message-emergency-check"
 upstream = "An emergency priority without retry or expire throws EmergencyNotificationRequiresRetryAndExpire"
 status = "diverged"
-reason = "Message.Validate returns ErrEmergencyRequiresRetryAndExpire, with PHP's message, and Laravel calls it before it sends or queues anything."
-tests = ["message_test.go::TestItCannotSetPriorityToEmergencyWhenNotProvidingARetryAndExpiryTime", "channel_test.go::TestAnEmergencyMessageWithoutRetryAndExpireFailsBeforeSending", "queue_test.go::TestAQueuedEmergencyWithoutItsTimesFailsWhenItsQueued", "compat_test.go::TestEveryPHPFixtureMatches"]
+reason = "Message.Validate returns ErrEmergencyRequiresRetryAndExpire, with PHP's message, and Laravel calls it before it sends or queues anything, so before the key check: a message with an invalid emergency and a key of the wrong length fails with the emergency error, where PHP reports the key."
+tests = ["message_test.go::TestItCannotSetPriorityToEmergencyWhenNotProvidingARetryAndExpiryTime", "channel_test.go::TestAnEmergencyMessageWithoutRetryAndExpireFailsBeforeSending", "queue_test.go::TestAQueuedEmergencyWithoutItsTimesFailsWhenItsQueued", "channel_test.go::TestAnInvalidEmergencyFailsBeforeTheKeyCheck", "compat_test.go::TestEveryPHPFixtureMatches"]
 
 [[ability]]
 id = "message-durations"
@@ -212,7 +212,7 @@ tests = ["client_test.go::TestItThrowsAnExceptionWhenPushoverReturnsAnErrorWithI
 id = "client-communication-error"
 upstream = "No response, or any other failure of the request, throws ServiceCommunicationError"
 status = "covered"
-reason = "*CommunicationError, with PHP's message, whose code always reads 0, the code of PHP's connection errors. A request that a test's HTTP fake doesn't answer fails with httpclient.ErrNotFaked instead."
+reason = "*CommunicationError, with PHP's message; the code reads 0, as it does for PHP's connection errors. In tests, a request that matches no pattern of an HTTP fake with PreventStrayRequests fails with httpclient.ErrNotFaked, so it isn't taken for a failed connection."
 tests = ["client_test.go::TestItThrowsAnExceptionWhenPushoverReturnsNothing", "client_test.go::TestItThrowsAnExceptionWhenAnUnknownCommunicationErrorOccurred", "client_test.go::TestARequestTheFakeDoesntAnswerFailsTheSend", "channel_test.go::TestARequestTheFakeDoesntAnswerFailsTheNotification"]
 
 [[ability]]

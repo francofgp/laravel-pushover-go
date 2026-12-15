@@ -41,3 +41,29 @@ jobs:
           go list -m go.laravel.com
       - run: go vet ./...
       - run: go test -race ./...
+
+  php-differential:
+    name: random cases against the PHP package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.4'
+          extensions: exif
+          tools: composer
+          coverage: none
+      - name: Write 500 random cases (the seed is today's date, to reproduce a failure)
+        run: python3 compat/fuzz.py 500 "$(date -u +%Y%m%d)"
+      - name: Generate their fixtures with the PHP package
+        run: |
+          composer --working-dir=compat/php install --no-interaction --no-progress --quiet
+          rm compat/fixtures/*.json
+          php compat/php/generate.php > /dev/null
+      - run: go test -run TestEveryPHPFixtureMatches ./...

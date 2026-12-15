@@ -19,7 +19,8 @@ go test -race ./...
 CI also runs the tests on Windows and macOS, staticcheck, govulncheck, a coverage floor of 90%, typos, zizmor and
 actionlint, and `compat/run.sh`, which regenerates `compat/fixtures` with the PHP package and fails if they changed.
 To add a case, add it to `compat/cases.json` and run `compat/run.sh` with PHP 8.3+ (with the `exif` extension) and
-Composer; `compat_test.go` replays every fixture. The cases are the Rust port's
+Composer: it writes the new fixture and fails until you commit it. `compat_test.go` replays every fixture. The cases are the Rust port's
 ([laravel-pushover-rust](https://github.com/francofgp/laravel-pushover-rust)) with the images in `testdata/`: add a
-new case to both. A nightly workflow runs govulncheck and the tests against Laravel for Go's development branch
-(`0.x`). Read [AGENTS.md](AGENTS.md) for the package's conventions.
+new case to both. CI also checks the module archive with `go -C scripts/check-module-archive run .`. A nightly workflow runs govulncheck,
+the tests against Laravel for Go's development branch (`0.x`), and 500 random cases (`compat/fuzz.py`, seeded with the
+date) through the PHP package and the port. Read [AGENTS.md](AGENTS.md) for the package's conventions.
