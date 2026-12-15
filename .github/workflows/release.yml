@@ -1,0 +1,49 @@
+name: Release
+
+# Pushing a tag vX.Y.Z releases that version: the tag must have a CHANGELOG entry. The workflow runs
+# the tests, creates the GitHub release with the entry, and asks the Go module proxy to fetch the
+# version, which pkg.go.dev then lists.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Check the tag has a CHANGELOG entry
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "the tag $TAG isn't vX.Y.Z"; exit 1; }
+          grep -q "^## $TAG\$" CHANGELOG.md || { echo "CHANGELOG.md has no '## $TAG' entry"; exit 1; }
+          awk -v tag="## $TAG" '$0 == tag {found = 1; next} found && /^## / {exit} found' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "the CHANGELOG entry for $TAG is empty"; exit 1; }
+      - run: go test ./...
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --title "$TAG" --notes-file notes.md --verify-tag
+      - name: Ask the module proxy for the version
+        # Outside the module: go list can't look up a version of the main module.
+        working-directory: ${{ runner.temp }}
+        env:
+          TAG: ${{ github.ref_name }}
+        run: GOPROXY=https://proxy.golang.org go list -m "github.com/francofgp/laravel-pushover-go@$TAG"

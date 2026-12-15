@@ -1,0 +1,2 @@
+[files]
+extend-exclude = ["compat/fixtures", "compat/php/composer.lock", "testdata", "go.sum", "scripts/check-module-archive/go.sum"]

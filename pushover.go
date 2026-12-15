@@ -22,6 +22,7 @@ package pushover
 
 import (
 	"context"
+	"log/slog"
 
 	laravel "go.laravel.com"
 )
@@ -81,4 +82,9 @@ var _ laravel.Package = (*Package)(nil)
 // Config returns the package's settings.
 func (p *Package) Config() Config {
 	return p.cfg
+}
+
+// LogValue logs the settings with the token redacted.
+func (c Config) LogValue() slog.Value {
+	return slog.StringValue(c.String())
 }

@@ -1,0 +1,22 @@
+version: 2
+updates:
+  # go.laravel.com updates skip the 7-day cooldown: the package-port directory ranks ports two framework
+  # releases behind lower, and the framework releases often. CI checks each update.
+  - package-ecosystem: gomod # zizmor: ignore[dependabot-cooldown]
+    directory: /
+    schedule:
+      interval: daily
+    allow:
+      - dependency-name: go.laravel.com
+  - package-ecosystem: gomod
+    directory: /scripts/check-module-archive
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

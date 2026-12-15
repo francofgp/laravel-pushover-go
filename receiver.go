@@ -2,6 +2,7 @@ package pushover
 
 import (
 	"encoding/json/v2"
+	"log/slog"
 	"strings"
 )
 
@@ -120,6 +121,13 @@ func (r Receiver) String() string {
 	}
 
 	return s
+}
+
+// LogValue logs r as [Receiver.String] does, with its token redacted, also
+// with a JSON handler, which would otherwise log the JSON a queued
+// notification stores.
+func (r Receiver) LogValue() slog.Value {
+	return slog.StringValue(r.String())
 }
 
 // applicationToken returns the token sent with the message, which PHP

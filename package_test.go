@@ -1,7 +1,9 @@
 package pushover_test
 
 import (
+	"bytes"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 
@@ -22,6 +24,11 @@ func TestThePackageReadsTheTokenFromTheEnvironment(t *testing.T) {
 		if got := fmt.Sprintf(format, cfg); strings.Contains(got, "test-token") {
 			t.Errorf("%s prints the token: %s", format, got)
 		}
+	}
+	var logged bytes.Buffer
+	slog.New(slog.NewJSONHandler(&logged, nil)).Info("config", "pushover", cfg)
+	if strings.Contains(logged.String(), "test-token") {
+		t.Errorf("slog logs the token: %s", logged.String())
 	}
 }
 
