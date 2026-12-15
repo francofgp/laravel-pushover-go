@@ -1,0 +1,93 @@
+{
+    "name": "error_without_json",
+    "about": "Pushover answers 500 without JSON",
+    "php": {
+        "php": "8.4",
+        "laravel-notification-channels/pushover": "6.0.0",
+        "guzzlehttp/guzzle": "8.7.0"
+    },
+    "token": "global-application-token",
+    "message": [
+        [
+            "create",
+            "text"
+        ]
+    ],
+    "route": "pushover-key-30characters-long",
+    "response": {
+        "status": 500,
+        "body": "Internal Server Error"
+    },
+    "request": {
+        "method": "POST",
+        "url": "https://api.pushover.net/1/messages.json",
+        "fields": [
+            [
+                "token",
+                "global-application-token"
+            ],
+            [
+                "message",
+                "text"
+            ],
+            [
+                "title",
+                ""
+            ],
+            [
+                "timestamp",
+                ""
+            ],
+            [
+                "priority",
+                ""
+            ],
+            [
+                "url",
+                ""
+            ],
+            [
+                "url_title",
+                ""
+            ],
+            [
+                "sound",
+                ""
+            ],
+            [
+                "retry",
+                ""
+            ],
+            [
+                "expire",
+                ""
+            ],
+            [
+                "html",
+                "0"
+            ],
+            [
+                "monospace",
+                "0"
+            ],
+            [
+                "callback",
+                ""
+            ],
+            [
+                "ttl",
+                ""
+            ],
+            [
+                "user",
+                "pushover-key-30characters-long"
+            ]
+        ],
+        "files": []
+    },
+    "error": {
+        "class": "CouldNotSendNotification",
+        "message": "Pushover responded with an error (500) for notifiable 'CompatNotifiable' with id '1'"
+    },
+    "events": []
+}

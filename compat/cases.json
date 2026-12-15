@@ -1,0 +1,95 @@
+[
+    {
+        "name": "global_token",
+        "about": "IntegrationTest: a full message to a receiver with devices, sent with the configured token",
+        "message": [["__construct", "Message text"], ["title", "Message title"], ["emergencyPriority", 60, 600], ["time", 123456789], ["sound", "boing"], ["url", "http://example.com", "Example Website"]],
+        "route": [["withUserKey", "pushover-key-30characters-long"], ["toDevice", "iphone"], ["toDevice", "desktop"]]
+    },
+    {
+        "name": "overridden_token",
+        "about": "IntegrationTest: an HTML message with the receiver's own token",
+        "message": [["__construct", "Message <b>text</b>"], ["html"], ["title", "Message title"], ["emergencyPriority", 60, 600], ["time", 123456789], ["sound", "boing"], ["url", "http://example.com", "Example Website"]],
+        "route": [["withUserKey", "pushover-key-30characters-long"], ["toDevice", "iphone"], ["toDevice", "desktop"], ["withApplicationToken", "overridden-application-token"]]
+    },
+    {
+        "name": "plain_key",
+        "about": "A short message to a key given as a string",
+        "message": [["create", "Backup finished"]],
+        "route": "pushover-key-30characters-long"
+    },
+    {
+        "name": "group_key",
+        "about": "A group key and a list of devices added after a single one",
+        "message": [["create", "Deploy done"], ["monospace"]],
+        "route": [["withGroupKey", "pushover-group-30characters-xx"], ["toDevice", "macbook"], ["toDevice", ["iphone", "desktop"]]]
+    },
+    {
+        "name": "every_setter",
+        "about": "Callback, TTL, low priority and a URL without a title",
+        "message": [["create", "Every setter"], ["plain"], ["lowPriority"], ["url", "https://example.com/report"], ["callback", "https://example.com/acknowledged"], ["ttl", 3600], ["content", "Replaced content"]],
+        "route": "pushover-key-30characters-long"
+    },
+    {
+        "name": "priorities",
+        "about": "An explicit priority without retry and expire",
+        "message": [["create", "Normal"], ["priority", 1]],
+        "route": "pushover-key-30characters-long"
+    },
+    {
+        "name": "image_attached",
+        "about": "A local PNG is attached as the attachment part, and image isn't sent as a field",
+        "message": [["create", "With an image"], ["image", "testdata/pixel.png"]],
+        "route": "pushover-key-30characters-long"
+    },
+    {
+        "name": "image_not_an_image",
+        "about": "A file that isn't an image is left out",
+        "message": [["create", "Without an image"], ["image", "testdata/not-an-image.txt"]],
+        "route": "pushover-key-30characters-long"
+    },
+    {
+        "name": "image_missing",
+        "about": "A path that doesn't exist is left out",
+        "message": [["create", "Without an image"], ["image", "testdata/missing.png"]],
+        "route": "pushover-key-30characters-long"
+    },
+    {
+        "name": "error_with_errors",
+        "about": "Pushover answers 400 with its errors",
+        "message": [["create", "text"]],
+        "route": "pushover-key-30characters-long",
+        "response": {"status": 400, "body": "{\"user\":\"invalid\",\"errors\":[\"user identifier is not a valid user, group, or subscribed user key\"],\"status\":0,\"request\":\"5042853c-402d-4a18-abcb-168734a801de\"}"}
+    },
+    {
+        "name": "error_without_json",
+        "about": "Pushover answers 500 without JSON",
+        "message": [["create", "text"]],
+        "route": "pushover-key-30characters-long",
+        "response": {"status": 500, "body": "Internal Server Error"}
+    },
+    {
+        "name": "connection_failure",
+        "about": "No answer: the channel reports a failed notification instead of an error",
+        "message": [["create", "text"]],
+        "route": "pushover-key-30characters-long",
+        "response": "connection_failure"
+    },
+    {
+        "name": "key_wrong_length",
+        "about": "A key given as a string must be 30 characters long",
+        "message": [["create", "text"]],
+        "route": "too-short"
+    },
+    {
+        "name": "empty_key",
+        "about": "An empty route sends nothing",
+        "message": [["create", "text"]],
+        "route": ""
+    },
+    {
+        "name": "emergency_without_retry",
+        "about": "An emergency message needs retry and expire",
+        "message": [["create", "text"], ["priority", 2]],
+        "route": "pushover-key-30characters-long"
+    }
+]

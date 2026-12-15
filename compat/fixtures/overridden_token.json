@@ -1,0 +1,133 @@
+{
+    "name": "overridden_token",
+    "about": "IntegrationTest: an HTML message with the receiver's own token",
+    "php": {
+        "php": "8.4",
+        "laravel-notification-channels/pushover": "6.0.0",
+        "guzzlehttp/guzzle": "8.7.0"
+    },
+    "token": "global-application-token",
+    "message": [
+        [
+            "__construct",
+            "Message <b>text</b>"
+        ],
+        [
+            "html"
+        ],
+        [
+            "title",
+            "Message title"
+        ],
+        [
+            "emergencyPriority",
+            60,
+            600
+        ],
+        [
+            "time",
+            123456789
+        ],
+        [
+            "sound",
+            "boing"
+        ],
+        [
+            "url",
+            "http://example.com",
+            "Example Website"
+        ]
+    ],
+    "route": [
+        [
+            "withUserKey",
+            "pushover-key-30characters-long"
+        ],
+        [
+            "toDevice",
+            "iphone"
+        ],
+        [
+            "toDevice",
+            "desktop"
+        ],
+        [
+            "withApplicationToken",
+            "overridden-application-token"
+        ]
+    ],
+    "response": null,
+    "request": {
+        "method": "POST",
+        "url": "https://api.pushover.net/1/messages.json",
+        "fields": [
+            [
+                "token",
+                "overridden-application-token"
+            ],
+            [
+                "message",
+                "Message <b>text</b>"
+            ],
+            [
+                "title",
+                "Message title"
+            ],
+            [
+                "timestamp",
+                "123456789"
+            ],
+            [
+                "priority",
+                "2"
+            ],
+            [
+                "url",
+                "http://example.com"
+            ],
+            [
+                "url_title",
+                "Example Website"
+            ],
+            [
+                "sound",
+                "boing"
+            ],
+            [
+                "retry",
+                "60"
+            ],
+            [
+                "expire",
+                "600"
+            ],
+            [
+                "html",
+                "1"
+            ],
+            [
+                "monospace",
+                "0"
+            ],
+            [
+                "callback",
+                ""
+            ],
+            [
+                "ttl",
+                ""
+            ],
+            [
+                "user",
+                "pushover-key-30characters-long"
+            ],
+            [
+                "device",
+                "iphone,desktop"
+            ]
+        ],
+        "files": []
+    },
+    "error": null,
+    "events": []
+}

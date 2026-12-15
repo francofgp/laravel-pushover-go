@@ -1,0 +1,24 @@
+{
+    "name": "key_wrong_length",
+    "about": "A key given as a string must be 30 characters long",
+    "php": {
+        "php": "8.4",
+        "laravel-notification-channels/pushover": "6.0.0",
+        "guzzlehttp/guzzle": "8.7.0"
+    },
+    "token": "global-application-token",
+    "message": [
+        [
+            "create",
+            "text"
+        ]
+    ],
+    "route": "too-short",
+    "response": null,
+    "request": null,
+    "error": {
+        "class": "CouldNotSendNotification",
+        "message": "Pushover key has wrong length for notifiable 'CompatNotifiable' with id '1'. It needs to be 30 characters long."
+    },
+    "events": []
+}

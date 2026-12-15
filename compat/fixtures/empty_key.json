@@ -1,0 +1,21 @@
+{
+    "name": "empty_key",
+    "about": "An empty route sends nothing",
+    "php": {
+        "php": "8.4",
+        "laravel-notification-channels/pushover": "6.0.0",
+        "guzzlehttp/guzzle": "8.7.0"
+    },
+    "token": "global-application-token",
+    "message": [
+        [
+            "create",
+            "text"
+        ]
+    ],
+    "route": "",
+    "response": null,
+    "request": null,
+    "error": null,
+    "events": []
+}

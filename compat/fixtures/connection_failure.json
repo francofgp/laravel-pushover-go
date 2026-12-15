@@ -1,0 +1,95 @@
+{
+    "name": "connection_failure",
+    "about": "No answer: the channel reports a failed notification instead of an error",
+    "php": {
+        "php": "8.4",
+        "laravel-notification-channels/pushover": "6.0.0",
+        "guzzlehttp/guzzle": "8.7.0"
+    },
+    "token": "global-application-token",
+    "message": [
+        [
+            "create",
+            "text"
+        ]
+    ],
+    "route": "pushover-key-30characters-long",
+    "response": "connection_failure",
+    "request": {
+        "method": "POST",
+        "url": "https://api.pushover.net/1/messages.json",
+        "fields": [
+            [
+                "token",
+                "global-application-token"
+            ],
+            [
+                "message",
+                "text"
+            ],
+            [
+                "title",
+                ""
+            ],
+            [
+                "timestamp",
+                ""
+            ],
+            [
+                "priority",
+                ""
+            ],
+            [
+                "url",
+                ""
+            ],
+            [
+                "url_title",
+                ""
+            ],
+            [
+                "sound",
+                ""
+            ],
+            [
+                "retry",
+                ""
+            ],
+            [
+                "expire",
+                ""
+            ],
+            [
+                "html",
+                "0"
+            ],
+            [
+                "monospace",
+                "0"
+            ],
+            [
+                "callback",
+                ""
+            ],
+            [
+                "ttl",
+                ""
+            ],
+            [
+                "user",
+                "pushover-key-30characters-long"
+            ]
+        ],
+        "files": []
+    },
+    "error": null,
+    "events": [
+        {
+            "class": "NotificationFailed",
+            "channel": "pushover",
+            "data": [
+                "The communication with Pushover failed because `0 - cURL error 7: Failed to connect to api.pushover.net port 443`"
+            ]
+        }
+    ]
+}

@@ -1,0 +1,15 @@
+{
+    "name": "laravel-pushover-go/compat",
+    "description": "Generates the fixtures that check the Go port against laravel-notification-channels/pushover.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "ext-exif": "*",
+        "laravel-notification-channels/pushover": "6.0.0",
+        "illuminate/events": "^13.0"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
