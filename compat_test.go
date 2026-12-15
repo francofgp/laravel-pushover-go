@@ -96,8 +96,11 @@ func message(t *testing.T, calls []call) pushover.Message {
 			m.Image = c.str(0)
 		case "priority":
 			m.Priority, m.Retry, m.Expire = pushover.Priority(c.int(0))+pushover.PriorityNormal, 0, 0
+			if c.args() > 1 {
+				m.Retry = seconds(c.int(1))
+			}
 			if c.args() > 2 {
-				m.Retry, m.Expire = seconds(c.int(1)), seconds(c.int(2))
+				m.Expire = seconds(c.int(2))
 			}
 		case "lowestPriority":
 			m.Priority, m.Retry, m.Expire = pushover.PriorityLowest, 0, 0
@@ -312,9 +315,15 @@ func TestEveryPHPFixtureMatches(t *testing.T) {
 			for i, want := range f.Events {
 				// PHP words the cause as cURL does and the port as Go's
 				// HTTP client does: compare up to the cause.
+				if want.Class != "NotificationFailed" || want.Channel != "pushover" || len(want.Data) != 1 {
+					t.Fatalf("PHP dispatched %s on %s with %v: the test only knows NotificationFailed on pushover with one message", want.Class, want.Channel, want.Data)
+				}
 				prefix, _, _ := strings.Cut(want.Data[0], " - ")
-				if got := dispatched[i].Err.Error(); want.Class != "NotificationFailed" || want.Channel != "pushover" || !strings.HasPrefix(got, prefix+" - ") {
+				if got := dispatched[i].Err.Error(); !strings.HasPrefix(got, prefix+" - ") {
 					t.Errorf("the event's error reads %q, PHP's %q", got, want.Data[0])
+				}
+				if dispatched[i].Receiver != route(t, f.Route) || dispatched[i].Message != message(t, f.Message) {
+					t.Errorf("the event holds %v and %+v, not the case's receiver and message", dispatched[i].Receiver, dispatched[i].Message)
 				}
 			}
 		})

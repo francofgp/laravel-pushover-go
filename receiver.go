@@ -19,6 +19,10 @@ import (
 //
 //	pushover.UserKey(key).ToDevice("iphone").Token(appToken)
 //
+// An on-demand notification takes a Receiver too, not a string:
+//
+//	notification.Routes{"pushover": pushover.Key(key)}
+//
 // [Receiver.String] redacts the token.
 type Receiver struct {
 	key string
@@ -65,7 +69,8 @@ func GroupKey(key string) Receiver {
 }
 
 // ToDevice returns a copy of r that also sends to device, after the devices
-// r already has.
+// r already has. Devices are sent joined with commas, as in PHP, so a name
+// with a comma counts as two devices, and so does one with a NUL character.
 func (r Receiver) ToDevice(device string) Receiver {
 	r.devices += "\x00" + device
 

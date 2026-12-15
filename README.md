@@ -10,7 +10,7 @@ A direct port of [`laravel-notification-channels/pushover`](https://github.com/l
 [![Laravel for Go 0.3](https://img.shields.io/badge/Laravel%20for%20Go-0.3-FF2D20?logo=laravel&logoColor=white)](https://go.laravel.com)
 [![Go 1.27](https://img.shields.io/badge/Go-1.27-00ADD8?logo=go&logoColor=white)](#compatibility)
 <br>
-[![PHP parity](https://img.shields.io/badge/PHP%20parity-32%20abilities%20%C2%B7%2015%20fixtures-777BB4?logo=php&logoColor=white)](parity.toml)
+[![PHP parity](https://img.shields.io/badge/PHP%20parity-32%20abilities%20%C2%B7%2021%20fixtures-777BB4?logo=php&logoColor=white)](parity.toml)
 [![Package port directory](https://img.shields.io/badge/package--port-ported-2ea44f)](https://package-port.laravel.cloud)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/francofgp/laravel-pushover-go/badge)](https://scorecard.dev/viewer/?uri=github.com/francofgp/laravel-pushover-go)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE.md)
@@ -36,7 +36,7 @@ func (n InvoicePaid) Messages(user *models.User) (notification.Messages, error) 
 ## Why this package
 
 - **Same behavior as the PHP package.** The same parameters, in the same order and with the same values, sent as
-  `multipart/form-data` like PHP sends them, and the same error messages. CI regenerates 15
+  `multipart/form-data` like PHP sends them, and the same error messages. CI regenerates 21
   [fixtures](compat/cases.json) with the PHP package and checks the port against them;
   [`parity.toml`](parity.toml) lists every ability of the PHP package with the test that covers it.
 - **Feels like Laravel for Go.** A `notification.Channel`, a `PushoverRoute` method on the notifiable, a message
@@ -61,7 +61,8 @@ func (n InvoicePaid) Messages(user *models.User) (notification.Messages, error) 
 go get github.com/francofgp/laravel-pushover-go
 ```
 
-Install the package in `bootstrap/app.go`:
+Install the package in `bootstrap/app.go` (the channel needs it, so don't add `pushover.Channel` to
+`NotificationChannels` on its own):
 
 ```go
 import pushover "github.com/francofgp/laravel-pushover-go"
@@ -180,8 +181,11 @@ queueing fails with `ErrEmergencyRequiresRetryAndExpire` before anything is sent
 ### Images
 
 `Image` takes a path, read from the application's base path when it's relative, or an `http`/`https` URL. When
-the image can't be read, is larger than 2.5 MB or isn't an image, the message is sent without it, as in PHP. A URL
-is downloaded by your server, so only use URLs you trust: the download stops at 2.5 MB or after 30 seconds.
+the image can't be read, is larger than 2.5 MB or isn't an image, the message is sent without it, as in PHP.
+
+Your server reads the file or downloads the URL, following redirects, as PHP does: don't build `Image` from input
+you don't trust, or a user could attach your server's files or internal URLs to the message. A download stops at
+2.5 MB or after 30 seconds.
 
 ### Errors and failures
 
@@ -249,10 +253,14 @@ _, err := pushover.NewClient(token).Send(ctx,
 | `PushoverMessage::create('…')->title('…')->lowPriority()` | `pushover.Message{Content: "…", Title: "…", Priority: pushover.PriorityLow}` |
 | `->html()`, `->monospace()` | `Format: pushover.FormatHTML`, `Format: pushover.FormatMonospace` |
 | `->priority(PushoverMessage::EMERGENCY_PRIORITY, 60, 600)` | `Priority: pushover.PriorityEmergency, Retry: time.Minute, Expire: 10 * time.Minute` |
-| `->time($carbon)`, `->ttl(3600)` | `Time: t`, `TTL: time.Hour` |
+| `->time(123456789)`, `->time($carbon)` | `Time: time.Unix(123456789, 0)`, `Time: t` |
+| `->url('…', '…')`, `->sound('…')`, `->image('…')`, `->callback('…')`, `->ttl(3600)` | `URL: "…", URLTitle: "…"`, `Sound: "…"`, `Image: "…"`, `Callback: "…"`, `TTL: time.Hour` |
 | `PushoverReceiver::withUserKey('…')->toDevice(['…'])->withApplicationToken('…')` | `pushover.UserKey("…").ToDevices("…").Token("…")` |
 | `Pushover` (the API client) | `pushover.Client` |
-| `CouldNotSendNotification`, `ServiceCommunicationError` | `*pushover.RejectedError` or `ErrWrongKeyLength`, `*pushover.CommunicationError` |
+| `CouldNotSendNotification` | `*pushover.RejectedError` (Pushover's error answer) or `pushover.ErrWrongKeyLength` |
+| `ServiceCommunicationError` | `*pushover.CommunicationError` |
+| `EmergencyNotificationRequiresRetryAndExpire` | `pushover.ErrEmergencyRequiresRetryAndExpire` |
+| `TypeError` without `services.pushover.token` | `pushover.ErrMissingToken` |
 | `NotificationFailed` listener | `pushover.NotificationFailed` listener |
 | `Notification::route('pushover', $key)` | `notification.Routes{"pushover": pushover.Key(key)}` |
 
@@ -274,13 +282,17 @@ _, err := pushover.NewClient(token).Send(ctx,
 - **Emergency check.** PHP throws `EmergencyNotificationRequiresRetryAndExpire` from `priority()`;
   `Message.Validate` returns `ErrEmergencyRequiresRetryAndExpire`, with the same message, and Laravel calls it before
   it sends or queues anything.
-- **Durations.** `Retry`, `Expire` and `TTL` are `time.Duration` values, sent in whole seconds, and zero isn't sent.
-  PHP's `ttl(0)` and `emergencyPriority(0, 0)` send `0`, which has no counterpart.
+- **Durations.** `Retry`, `Expire` and `TTL` are `time.Duration` values, sent in whole seconds, and one under a
+  second isn't sent. So PHP's `ttl(0)` and an emergency priority with a retry or expiry of `0`, which PHP sends as
+  `0`, have no counterpart: the emergency fails `Validate`.
 - **Names.** The channel is `pushover.Channel` (PHP's `PushoverChannel`), the client `pushover.Client` (PHP's
   `Pushover`) and the receiver `pushover.Receiver`, with `Key` for a key given as a string, `UserKey`, `GroupKey`,
   `ToDevice`, `ToDevices` (PHP's array) and `Token` (PHP's `withApplicationToken`).
 - **Errors.** `*RejectedError` for Pushover's error answers, `ErrWrongKeyLength` for a wrong key (both PHP's
   `CouldNotSendNotification`), and `*CommunicationError` for PHP's `ServiceCommunicationError`, with PHP's messages.
+  When an error answer's `errors` isn't a list, PHP throws a `TypeError`; the port returns a `*RejectedError`
+  without them, and lists an error that isn't text as JSON. `*CommunicationError` always reads `0 - …`, the code
+  PHP's connection errors have.
 - **Token.** PHP reads `services.pushover.token` and fails with a `TypeError` when it's missing, even if the receiver
   has a token. The port reads `PUSHOVER_TOKEN`, accepts a receiver's token alone, and fails with `ErrMissingToken`
   when there's neither.

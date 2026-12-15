@@ -91,5 +91,42 @@
         "about": "An emergency message needs retry and expire",
         "message": [["create", "text"], ["priority", 2]],
         "route": "pushover-key-30characters-long"
+    },
+    {
+        "name": "zero_key",
+        "about": "A route of \"0\", which PHP takes as false, sends nothing",
+        "message": [["create", "text"]],
+        "route": "0"
+    },
+    {
+        "name": "token_zero",
+        "about": "A receiver's token of \"0\", which PHP takes as false, isn't sent",
+        "message": [["create", "text"]],
+        "route": [["withUserKey", "pushover-key-30characters-long"], ["withApplicationToken", "0"]]
+    },
+    {
+        "name": "empty_device",
+        "about": "An empty device name is sent",
+        "message": [["create", "text"]],
+        "route": [["withUserKey", "pushover-key-30characters-long"], ["toDevice", ""]]
+    },
+    {
+        "name": "normal_priority",
+        "about": "An explicit normal priority is sent as 0",
+        "message": [["create", "Normal"], ["normalPriority"]],
+        "route": "pushover-key-30characters-long"
+    },
+    {
+        "name": "emergency_without_expire",
+        "about": "An emergency message with retry but without expire",
+        "message": [["create", "text"], ["priority", 2, 60]],
+        "route": "pushover-key-30characters-long"
+    },
+    {
+        "name": "error_with_empty_errors",
+        "about": "Pushover answers 400 with an empty list of errors",
+        "message": [["create", "text"]],
+        "route": "pushover-key-30characters-long",
+        "response": {"status": 400, "body": "{\"errors\":[],\"status\":0}"}
     }
 ]

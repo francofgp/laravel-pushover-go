@@ -3,6 +3,7 @@ package pushover
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"mime/multipart"
 	"net/textproto"
@@ -62,7 +63,12 @@ func (c *Client) GoString() string {
 // image.
 //
 // Send returns a [*RejectedError] when Pushover answers with a 4xx or 5xx
-// status, and a [*CommunicationError] when no answer arrives.
+// status, also when the application's HTTP client is set to fail on one, and
+// a [*CommunicationError] when no answer arrives. In tests, a request that
+// the HTTP fake doesn't answer fails with httpclient.ErrNotFaked.
+//
+// Send panics if ctx does not carry an application scope, such as
+// [context.Background].
 func (c *Client) Send(ctx context.Context, params ...Param) (*httpclient.Response, error) {
 	fields := []Param{{"token", c.token}}
 	for _, param := range params {
@@ -79,18 +85,23 @@ func (c *Client) Send(ctx context.Context, params ...Param) (*httpclient.Respons
 	}
 
 	body, contentType, err := c.form(ctx, fields)
-	if err != nil {
-		return nil, &CommunicationError{Err: err}
+	if err == nil {
+		var res *httpclient.Response
+		if res, err = httpclient.Body(body, contentType).Post(ctx, APIURL); err == nil {
+			if res.Failed() {
+				return nil, rejected(res)
+			}
+			return res, nil
+		}
 	}
-	res, err := httpclient.Body(body, contentType).Post(ctx, APIURL)
-	if err != nil {
-		return nil, &CommunicationError{Err: err}
+	if status, ok := errors.AsType[*httpclient.StatusError](err); ok {
+		return nil, rejected(status.Response)
 	}
-	if res.Failed() {
-		return nil, rejected(res)
+	if errors.Is(err, httpclient.ErrNotFaked) {
+		return nil, err
 	}
 
-	return res, nil
+	return nil, &CommunicationError{Err: err}
 }
 
 // form builds the multipart body of fields, with the image as a file part in
@@ -105,7 +116,10 @@ func (c *Client) form(ctx context.Context, fields []Param) ([]byte, string, erro
 			}
 			continue
 		}
-		image, ok := attachment(ctx, field.Value)
+		image, ok, err := attachment(ctx, field.Value)
+		if err != nil {
+			return nil, "", err
+		}
 		if !ok {
 			continue
 		}

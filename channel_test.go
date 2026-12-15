@@ -219,3 +219,14 @@ func TestAnOnDemandNotificationTakesAReceiver(t *testing.T) {
 		t.Errorf("Send returned %v, want PHP's message for an anonymous notifiable", err)
 	}
 }
+
+func TestARequestTheFakeDoesntAnswerFailsTheNotification(t *testing.T) {
+	client, _ := newApp(t)
+	httpclienttest.New(client).PreventStrayRequests()
+	events := eventtest.New(client)
+
+	if err := notification.Send(client.Context(), alert{pushover.Message{Content: "text"}}, user{pushover.Key(key)}); err == nil {
+		t.Error("Send returned nil for a request the fake didn't answer")
+	}
+	events.AssertNotDispatched[pushover.NotificationFailed]()
+}

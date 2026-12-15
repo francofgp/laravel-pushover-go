@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -29,26 +30,32 @@ const downloadTimeout = 30 * time.Second
 // attachment reads the image at path, a file or an http or https URL, and
 // reports false when it can't be read, is larger than ImageSizeLimit or isn't
 // an image, as PHP's getImageData returns null. A relative path is read from
-// the application's base path.
-func attachment(ctx context.Context, path string) (image, bool) {
-	if path == "" {
-		return image{}, false
+// the application's base path. Like PHP's empty(), it skips "" and "0".
+//
+// The only error is httpclient.ErrNotFaked, so that a test whose HTTP fake
+// doesn't answer the download fails instead of sending without the image.
+func attachment(ctx context.Context, path string) (image, bool, error) {
+	if path == "" || path == "0" {
+		return image{}, false, nil
 	}
 	var contents []byte
 	if file := localFile(ctx, path); file != "" {
 		contents = readFile(file)
 	} else {
-		contents = download(ctx, path)
+		var err error
+		if contents, err = download(ctx, path); err != nil {
+			return image{}, false, err
+		}
 	}
 	if contents == nil {
-		return image{}, false
+		return image{}, false, nil
 	}
 	contentType := imageType(contents)
 	if contentType == "" {
-		return image{}, false
+		return image{}, false, nil
 	}
 
-	return image{contents: contents, name: basename(path), contentType: contentType}, true
+	return image{contents: contents, name: basename(path), contentType: contentType}, true, nil
 }
 
 // localFile returns the file at path, or "" when it isn't a file on disk.
@@ -81,23 +88,27 @@ func readFile(path string) []byte {
 
 // download returns the image at rawURL, streamed and abandoned as soon as it
 // passes the size limit or the download takes longer than downloadTimeout.
-func download(ctx context.Context, rawURL string) []byte {
+// It returns an error only for httpclient.ErrNotFaked.
+func download(ctx context.Context, rawURL string) ([]byte, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return nil
+		return nil, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
 	defer cancel()
 	res, err := httpclient.Stream(ctx, http.MethodGet, rawURL)
+	if errors.Is(err, httpclient.ErrNotFaked) {
+		return nil, err
+	}
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode > 299 || res.ContentLength > ImageSizeLimit {
-		return nil
+		return nil, nil
 	}
 
-	return readLimited(res.Body)
+	return readLimited(res.Body), nil
 }
 
 func readLimited(r io.Reader) []byte {

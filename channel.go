@@ -20,6 +20,10 @@ type Notifiable interface {
 //
 // When Pushover can't be reached, Channel dispatches [NotificationFailed]
 // instead of failing, as PHP dispatches NotificationFailed.
+//
+// Channel reads its settings from the installed [Package]: install
+// pushover.New() rather than adding Channel to Options.NotificationChannels,
+// since sending through Channel without the Package panics.
 var Channel = notification.NewChannel("pushover", Notifiable.PushoverRoute, send)
 
 // NotificationFailed reports a message that couldn't be sent because the

@@ -394,3 +394,52 @@ func TestItOnlyDownloadsHTTPAndHTTPSURLs(t *testing.T) {
 		assertNoFile(t, sendImage(t, client, posts, image))
 	}
 }
+
+func TestARequestTheFakeDoesntAnswerFailsTheSend(t *testing.T) {
+	client, _ := newApp(t)
+	httpclienttest.New(client).PreventStrayRequests()
+
+	_, err := pushover.NewClient("token").Send(client.Context())
+	if !errors.Is(err, httpclient.ErrNotFaked) {
+		t.Errorf("Send returned %v, want httpclient.ErrNotFaked", err)
+	}
+	if _, ok := errors.AsType[*pushover.CommunicationError](err); ok {
+		t.Error("an unfaked request is a *CommunicationError, which the channel reports as sent")
+	}
+
+	client, _ = newApp(t)
+	httpclienttest.New(client).PreventStrayRequests().Respond("api.pushover.net/*", httpclienttest.Status(200))
+	_, err = pushover.NewClient("token").Send(client.Context(), pushover.Param{Name: "image", Value: "https://example.com/pixel.png"})
+	if !errors.Is(err, httpclient.ErrNotFaked) {
+		t.Errorf("an unfaked image download returned %v, want httpclient.ErrNotFaked", err)
+	}
+}
+
+func TestAnErrorAnswerIsARejectionWhenTheApplicationsClientFailsOnIt(t *testing.T) {
+	client, _ := newApp(t, laraveltest.OptionFunc(func(_ testing.TB, options *laravel.Options) {
+		customize := options.HTTP
+		options.HTTP = func(c *httpclient.Client) *httpclient.Client { return customize(c).EnsureSuccessful() }
+	}))
+	httpclienttest.New(client).Respond("api.pushover.net/*", httpclienttest.JSON(map[string]any{"errors": []string{"invalid"}}).WithStatus(400))
+
+	_, err := pushover.NewClient("token").Send(client.Context())
+	rejected, ok := errors.AsType[*pushover.RejectedError](err)
+	if !ok || rejected.Status != 400 || err.Error() != "Pushover responded with an error (400): invalid" {
+		t.Errorf("Send returned %v, want a *RejectedError", err)
+	}
+}
+
+func TestAnImageOfZeroIsSkippedLikeInPHP(t *testing.T) {
+	base := t.TempDir()
+	pixel, err := os.ReadFile("testdata/pixel.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(base, "0"), pixel, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	client, posts := newApp(t, laraveltest.Env(map[string]string{"APP_BASE_PATH": base}))
+	httpclienttest.New(client).PreventStrayRequests().Respond("api.pushover.net/*", httpclienttest.Status(200))
+
+	assertNoFile(t, sendImage(t, client, posts, "0"))
+}

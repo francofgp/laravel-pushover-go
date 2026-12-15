@@ -21,6 +21,9 @@ import (
 //
 // Durations are sent in whole seconds, so one shorter than a second isn't
 // sent. Laravel calls [Message.Validate] before it sends or queues a message.
+//
+// Put the Message itself in Messages.Channels, not a *Message: Laravel picks
+// the channel by the message's type.
 type Message struct {
 	// Content is the message text (https://pushover.net/api#messages).
 	Content string
@@ -42,6 +45,10 @@ type Message struct {
 	// read from the application's base path, and only http and https URLs
 	// are downloaded. The message is sent without the image when it can't
 	// be read, is larger than [ImageSizeLimit] or isn't an image.
+	//
+	// Your server reads the file or downloads the URL, following redirects,
+	// as PHP does: don't build Image from input you don't trust, or a user
+	// could attach your server's files or internal URLs to the message.
 	Image string
 	// Priority is the message priority (https://pushover.net/api#priority).
 	// PriorityEmergency needs Retry and Expire.

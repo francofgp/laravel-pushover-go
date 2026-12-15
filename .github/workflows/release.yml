@@ -46,4 +46,10 @@ jobs:
         working-directory: ${{ runner.temp }}
         env:
           TAG: ${{ github.ref_name }}
-        run: GOPROXY=https://proxy.golang.org go list -m "github.com/francofgp/laravel-pushover-go@$TAG"
+        run: |
+          for attempt in 1 2 3; do
+            GOPROXY=https://proxy.golang.org go list -m "github.com/francofgp/laravel-pushover-go@$TAG" && exit 0
+            echo "the proxy doesn't have $TAG yet (attempt $attempt)"
+            sleep 30
+          done
+          exit 1

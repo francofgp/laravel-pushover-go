@@ -1,0 +1,29 @@
+{
+    "name": "emergency_without_expire",
+    "about": "An emergency message with retry but without expire",
+    "php": {
+        "php": "8.4",
+        "laravel-notification-channels/pushover": "6.0.0",
+        "guzzlehttp/guzzle": "8.7.0"
+    },
+    "token": "global-application-token",
+    "message": [
+        [
+            "create",
+            "text"
+        ],
+        [
+            "priority",
+            2,
+            60
+        ]
+    ],
+    "route": "pushover-key-30characters-long",
+    "response": null,
+    "request": null,
+    "error": {
+        "class": "EmergencyNotificationRequiresRetryAndExpire",
+        "message": "Priority set to emergency, but no retry or expire time supplied."
+    },
+    "events": []
+}
